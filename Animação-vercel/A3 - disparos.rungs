@@ -1,0 +1,104 @@
+version: 6
+origin: studio
+aoi:
+  name: A3
+  description: Brought over from PLC Simulator Online.
+  parameters:
+    - name: EnableIn
+      description: Enable Input - System Defined Parameter
+      usage: input
+      dataType: BOOL
+      defaultValue: 1
+    - name: EnableOut
+      description: Enable Output - System Defined Parameter
+      usage: output
+      dataType: BOOL
+    - name: BtnAbrirFechar
+      description: 1 enquanto pressionada
+      usage: input
+      dataType: BOOL
+    - name: fcAberto
+      description: 1 = portão totalmente aberto
+      usage: input
+      dataType: BOOL
+    - name: fcFechado
+      description: 1 = portão totalmente fechado
+      usage: input
+      dataType: BOOL
+      defaultValue: 1
+    - name: sensorObstaculo
+      description: 1 = obstáculo detectado
+      usage: input
+      dataType: BOOL
+    - name: motorAbrir
+      description: Abertura em curso
+      usage: output
+      dataType: BOOL
+    - name: motorFechar
+      description: Fechamento em curso
+      usage: output
+      dataType: BOOL
+    - name: BtnEmergencia
+      description: 1 = condição normal; 0 = emergência
+      usage: input
+      dataType: BOOL
+      defaultValue: 1
+    - name: BtnReset
+      description: 1 enquanto pressionada
+      usage: input
+      dataType: BOOL
+    - name: sinaleira
+      description: motorAbrir ou motorFechar ligado
+      usage: output
+      dataType: BOOL
+    - name: lampFalha
+      description: Falha ativa
+      usage: output
+      dataType: BOOL
+    - name: lampManut
+      description: Contador atingiu o valor programado
+      usage: output
+      dataType: BOOL
+  localTags:
+    - name: Ons_BtnAbrirFechar
+      description: "Saída do ONS: pulso de uma varredura a cada acionamento da botoeira"
+      dataType: BOOL
+    - name: Ons_ToqueAbrirFechar
+      description: Bit de armazenamento do ONS
+      dataType: BOOL
+    - name: ReabreObst
+      description: Memoriza o pedido de reabertura após obstáculo
+      dataType: BOOL
+    - name: TON_FechaAuto
+      description: Temporizador de fechamento automático (PT = 10 s)
+      dataType: TIMER
+      defaultValue:
+        PRE: 10000
+    - name: Falha
+      description: Memoriza a falha de movimento até o reset
+      dataType: BOOL
+    - name: TON_Falha
+      description: Temporizador de falha de movimento (PT = 15 s)
+      dataType: TIMER
+      defaultValue:
+        PRE: 15000
+    - name: CTU_Ciclos
+      description: Contador de ciclos de abertura (PV = 5)
+      dataType: COUNTER
+      defaultValue:
+        PRE: 5
+  routines:
+    Logic:
+      type: ld
+      content: |-
+        XIC(BtnAbrirFechar)ONS(Ons_ToqueAbrirFechar)OTE(Ons_BtnAbrirFechar);
+        [XIC(sensorObstaculo)XIC(motorFechar),XIC(ReabreObst)]XIO(fcAberto)XIC(BtnEmergencia)XIO(Falha)OTE(ReabreObst);
+        [XIC(Ons_BtnAbrirFechar)XIC(fcAberto),XIC(TON_FechaAuto.DN),XIC(motorFechar)]XIO(fcFechado)XIO(sensorObstaculo)XIO(motorAbrir)XIC(BtnEmergencia)XIO(Falha)OTE(motorFechar);
+        [XIC(Ons_BtnAbrirFechar),XIC(ReabreObst),XIC(motorAbrir)]XIO(fcAberto)XIO(motorFechar)XIC(BtnEmergencia)XIO(Falha)OTE(motorAbrir);
+        XIC(fcAberto)XIO(motorAbrir)XIC(BtnEmergencia)TON(TON_FechaAuto,?,?);
+        [XIC(motorAbrir),XIC(motorFechar)]TON(TON_Falha,?,?);
+        [XIC(TON_Falha.DN),XIC(Falha)]XIO(BtnReset)OTE(Falha);
+        XIC(fcAberto)CTU(CTU_Ciclos,?,?);
+        XIC(CTU_Ciclos.DN)OTE(lampManut);
+        [XIC(motorAbrir),XIC(motorFechar)]OTE(sinaleira);
+        XIC(Falha)OTE(lampFalha);
